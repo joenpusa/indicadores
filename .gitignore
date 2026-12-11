@@ -33,3 +33,7 @@ backend/.env
 frontend/.env
 frontend/build/
 frontend/dist/
+backend/uploads/*
+!backend/uploads/carousel/
+backend/uploads/carousel/*
+!backend/uploads/carousel/.gitkeep

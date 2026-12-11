@@ -1,4 +1,5 @@
 const express = require('express');
+const path = require('path');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
@@ -8,7 +9,9 @@ const app = express();
 const port = process.env.PORT || 4000;
 
 // Middlewares
-app.use(helmet());
+app.use(helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' }
+}));
 app.use(cors({
     origin: function (origin, callback) {
         if (!origin) return callback(null, true);
@@ -23,6 +26,7 @@ app.use(cors({
 }));
 app.use(express.json());
 app.use(morgan('dev'));
+app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
 
 // Basic Route
 app.get('/', (req, res) => {
@@ -45,6 +49,7 @@ app.use('/api/zonas', require('./routes/zonas.routes'));
 app.use('/api/users', require('./routes/users.routes'));
 app.use('/api/indicadores', indicadoresRoutes);
 app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/carrusel', require('./routes/carrusel.routes'));
 
 // Error Handling Middleware
 app.use((err, req, res, next) => {

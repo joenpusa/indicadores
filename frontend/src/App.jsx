@@ -11,6 +11,7 @@ import MainLayout from './components/layout/MainLayout';
 import LandingPage from './pages/LandingPage';
 import SecretariasPage from './modules/settings/secretarias/SecretariasPage';
 import MunicipiosPage from './modules/settings/municipios/MunicipiosPage';
+import CarruselPage from './modules/settings/carrusel/CarruselPage';
 import RolesPage from './modules/settings/roles/RolesPage';
 import UsersPage from '@/modules/users/UsersPage';
 import IndicadoresPage from './modules/indicadores/IndicadoresPage';
@@ -47,6 +48,7 @@ function App() {
                     <Route path="roles" element={<RolesPage />} />
                     <Route path="settings/secretarias" element={<SecretariasPage />} />
                     <Route path="settings/municipios" element={<MunicipiosPage />} />
+                    <Route path="settings/carrusel" element={<CarruselPage />} />
                     <Route path="settings" element={<h2>Settings Module placeholder</h2>} />
                   </Route>
                 </Route>

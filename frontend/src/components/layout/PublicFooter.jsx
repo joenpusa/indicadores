@@ -1,58 +1,168 @@
 import React from 'react';
 import { Container, Row, Col } from 'react-bootstrap';
-import { FaFacebook, FaInstagram, FaTwitter, FaYoutube } from 'react-icons/fa';
+import { Link } from 'react-router-dom';
+import {
+    FaFacebookF, FaInstagram, FaTwitter, FaYoutube,
+    FaMapMarkerAlt, FaPhoneAlt, FaEnvelope, FaClock, FaExternalLinkAlt
+} from 'react-icons/fa';
 
 const PublicFooter = () => {
     return (
-        <footer className="bg-dark text-white py-5 mt-auto">
-            <Container>
-                <Row>
-                    <Col md={4} className="d-flex align-items-center justify-content-center mb-4 mb-md-0">
-                        <img
-                            src="https://www.nortedesantander.gov.co/assets/images/Logo_autoridad_footer.jpg"
-                            alt="Logo Gobernación"
-                            className="img-fluid"
-                            style={{ maxHeight: '150px' }}
-                        />
+        <footer className="public-footer mt-auto">
+            <Container className="py-4">
+                <Row className="gy-4 align-items-start">
+                    {/* COLUMNA 1: LOGO SIN FONDO + DESCRIPCIÓN + REDES */}
+                    <Col xs={12} md={4} lg={4}>
+                        <div className="mb-2">
+                            <img
+                                src="/images/logo_gobernacion_blanco.png"
+                                alt="Gobernación de Norte de Santander"
+                                style={{ height: '56px', width: 'auto', objectFit: 'contain' }}
+                            />
+                        </div>
+                        <p className="small mb-3" style={{ color: '#94a3b8', lineHeight: 1.5, maxWidth: '340px' }}>
+                            Sistema Departamental de Monitoreo, Seguimiento y Evaluación de Indicadores para la Garantía Progresiva del Derecho Humano a la Alimentación.
+                        </p>
+                        <div className="d-flex align-items-center gap-2">
+                            <a
+                                href="https://www.instagram.com/gobernorte"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="footer-social-btn"
+                                aria-label="Instagram Gobernación"
+                                title="Instagram"
+                            >
+                                <FaInstagram size={15} />
+                            </a>
+                            <a
+                                href="https://www.facebook.com/GobernaciondeNortedeSantander"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="footer-social-btn"
+                                aria-label="Facebook Gobernación"
+                                title="Facebook"
+                            >
+                                <FaFacebookF size={14} />
+                            </a>
+                            <a
+                                href="https://twitter.com/GoberNorte"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="footer-social-btn"
+                                aria-label="X / Twitter Gobernación"
+                                title="X (Twitter)"
+                            >
+                                <FaTwitter size={14} />
+                            </a>
+                            <a
+                                href="https://www.youtube.com/c/Gobernaci%C3%B3nNortedeSantander"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="footer-social-btn"
+                                aria-label="YouTube Gobernación"
+                                title="YouTube"
+                            >
+                                <FaYoutube size={15} />
+                            </a>
+                        </div>
                     </Col>
-                    <Col md={4} className="mb-4 mb-md-0">
-                        <h5>Gobernación de Norte de Santander</h5>
-                        <p className="small mb-1"><strong>Sede principal</strong></p>
-                        <p className="small mb-1">Dirección: Avenida 5 esquina entre Calle 13 y 14, Cúcuta, Norte de Santander.</p>
-                        <p className="small mb-1">Código Postal: 540001.</p>
-                        <p className="small mb-1">Horario de atención: Lunes a Viernes de 7:30 a.m a 11:30 a.m. y 2:00 p.m. a 5:30 p.m.</p>
-                        <p className="small mb-1">Horario de atención (Unidad de Correspondencia): Lunes a Viernes de 7:30 a.m a 11:00 a.m. y 2:00 p.m. a 5:00 p.m.</p>
-                        <p className="small mb-1">Teléfono conmutador: +57 (607) 5956200.</p>
-                        <p className="small mb-1">Línea gratuita: 018000185783.</p>
-                        <p className="small mb-1">Línea anticorrupción: +57 (607) 5915060.</p>
-                        <p className="small mb-1">Línea PQRSD: +57 (607) 5915091.</p>
-                        <p className="small mb-1">Correo institucional: gobernacion@nortedesantander.gov.co.</p>
-                        <p className="small mb-1">Correo de notificaciones judiciales: secjuridica@nortedesantander.gov.co.</p>
+
+                    {/* COLUMNA 2: SEDE Y LÍNEAS DE ATENCIÓN EN FORMATO COMPACTO */}
+                    <Col xs={12} md={5} lg={5}>
+                        <h6 className="text-white fw-bold text-uppercase mb-2" style={{ fontSize: '0.78rem', letterSpacing: '0.06em' }}>
+                            Sede Principal y Canales de Atención
+                        </h6>
+
+                        <div className="small d-flex align-items-start gap-2 mb-2">
+                            <FaMapMarkerAlt className="text-danger mt-1 flex-shrink-0" size={13} />
+                            <span>
+                                Avenida 5 esquina entre Calles 13 y 14, Palacio de Gobierno — Cúcuta, Norte de Santander (C.P. 540001).
+                            </span>
+                        </div>
+
+                        <Row className="g-1 small mb-2">
+                            <Col xs={6}>
+                                <span className="text-white-50">Conmutador:</span>{' '}
+                                <strong className="text-white">+57 (607) 5956200</strong>
+                            </Col>
+                            <Col xs={6}>
+                                <span className="text-white-50">Línea gratuita:</span>{' '}
+                                <strong className="text-white">018000 185783</strong>
+                            </Col>
+                            <Col xs={6}>
+                                <span className="text-white-50">Línea PQRSD:</span>{' '}
+                                <span className="text-light">+57 (607) 5915091</span>
+                            </Col>
+                            <Col xs={6}>
+                                <span className="text-white-50">Anticorrupción:</span>{' '}
+                                <span className="text-light">+57 (607) 5915060</span>
+                            </Col>
+                        </Row>
+
+                        <div className="small d-flex flex-column gap-1 pt-1 border-top border-secondary border-opacity-25">
+                            <div className="d-flex align-items-center gap-2 text-truncate">
+                                <FaEnvelope className="text-warning flex-shrink-0" size={12} />
+                                <a href="mailto:gobernacion@nortedesantander.gov.co" className="footer-link text-truncate">
+                                    gobernacion@nortedesantander.gov.co
+                                </a>
+                            </div>
+                            <div className="d-flex align-items-center gap-2 text-truncate">
+                                <FaPhoneAlt className="text-info flex-shrink-0" size={11} />
+                                <span className="text-white-50">Notificaciones judiciales:</span>
+                                <a href="mailto:secjuridica@nortedesantander.gov.co" className="footer-link text-truncate">
+                                    secjuridica@nortedesantander.gov.co
+                                </a>
+                            </div>
+                        </div>
                     </Col>
-                    <Col md={4} className="d-flex flex-column align-items-center justify-content-center">
-                        <h5 className="mb-3">Síguenos</h5>
-                        <div className="d-flex gap-3">
-                            <a href="https://www.instagram.com/gobernorte" target="_blank" rel="noopener noreferrer" className="text-white fs-2">
-                                <FaInstagram />
-                            </a>
-                            <a href="https://www.facebook.com/GobernaciondeNortedeSantander" target="_blank" rel="noopener noreferrer" className="text-white fs-2">
-                                <FaFacebook />
-                            </a>
-                            <a href="https://twitter.com/GoberNorte" target="_blank" rel="noopener noreferrer" className="text-white fs-2">
-                                <FaTwitter />
-                            </a>
-                            <a href="https://www.youtube.com/c/Gobernaci%C3%B3nNortedeSantander" target="_blank" rel="noopener noreferrer" className="text-white fs-2">
-                                <FaYoutube />
+
+                    {/* COLUMNA 3: HORARIOS Y ENLACES RÁPIDOS */}
+                    <Col xs={12} md={3} lg={3}>
+                        <h6 className="text-white fw-bold text-uppercase mb-2" style={{ fontSize: '0.78rem', letterSpacing: '0.06em' }}>
+                            Horario y Accesos
+                        </h6>
+
+                        <div className="small mb-2 d-flex align-items-start gap-2">
+                            <FaClock className="text-warning mt-1 flex-shrink-0" size={12} />
+                            <div style={{ lineHeight: 1.4 }}>
+                                <div className="text-white fw-medium">Lunes a Viernes</div>
+                                <div className="text-white-50">7:30–11:30 a.m. y 2:00–5:30 p.m.</div>
+                                <div className="text-white-50" style={{ fontSize: '0.74rem' }}>
+                                    Correspondencia: hasta 11:00 a.m. / 5:00 p.m.
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="d-flex flex-wrap gap-2 pt-1 small">
+                            <Link to="/indicadores/tipo/Disponibilidad" className="footer-link">Disponibilidad</Link>
+                            <span className="text-secondary">•</span>
+                            <Link to="/indicadores/tipo/Adecuación" className="footer-link">Adecuación</Link>
+                            <span className="text-secondary">•</span>
+                            <Link to="/indicadores/tipo/Accesibilidad" className="footer-link">Accesibilidad</Link>
+                            <span className="text-secondary">•</span>
+                            <Link to="/indicadores/tipo/Sostenibilidad" className="footer-link">Sostenibilidad</Link>
+                        </div>
+
+                        <div className="mt-2 small">
+                            <a
+                                href="https://www.nortedesantander.gov.co"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="footer-link d-inline-flex align-items-center gap-1 fw-medium text-white"
+                            >
+                                www.nortedesantander.gov.co <FaExternalLinkAlt size={10} />
                             </a>
                         </div>
                     </Col>
                 </Row>
-                <Row className="mt-4 pt-3 border-top border-secondary text-center">
-                    <Col>
-                        <p className="mb-0 small">&copy; {new Date().getFullYear()} Indicadores. Todos los derechos reservados.</p>
-                    </Col>
-                </Row>
             </Container>
+
+            <div style={{ backgroundColor: 'rgba(0, 0, 0, 0.25)' }} className="py-2 border-top border-secondary border-opacity-25">
+                <Container className="d-flex flex-wrap justify-content-between align-items-center small text-white-50 gap-2">
+                    <span>&copy; {new Date().getFullYear()} Gobernación de Norte de Santander — Secretaría TIC. Todos los derechos reservados.</span>
+                    <span>Plataforma DHA-SAN</span>
+                </Container>
+            </div>
         </footer>
     );
 };
