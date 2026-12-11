@@ -290,8 +290,9 @@ const ExcelDashboardView = ({ dashboardData }) => {
                                         return (
                                             <Line
                                                 key={v.key}
+                                                id={`line-${idx}`}
                                                 type="monotone"
-                                                dataKey={v.key}
+                                                dataKey={(entry) => entry[v.key]}
                                                 name={v.label}
                                                 stroke={color}
                                                 strokeWidth={3}
@@ -324,7 +325,8 @@ const ExcelDashboardView = ({ dashboardData }) => {
                                         return (
                                             <Bar
                                                 key={v.key}
-                                                dataKey={v.key}
+                                                id={`bar-${idx}`}
+                                                dataKey={(entry) => entry[v.key]}
                                                 name={v.label}
                                                 stackId={chartMode === 'stacked' ? 'a' : undefined}
                                                 fill={color}

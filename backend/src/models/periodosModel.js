@@ -24,14 +24,17 @@ class PeriodosModel {
     static async findOrCreate(tipo, anio, numero) {
         if (!tipo || !anio) throw new Error('Tipo y Año son requeridos');
 
-        // Check if exists
-        const existing = await PeriodosDAO.getByParams(tipo, anio, numero);
+        const anioInt = parseInt(anio, 10);
+        const numeroInt = (numero !== null && numero !== undefined && String(numero).trim() !== '')
+            ? parseInt(numero, 10)
+            : null;
+
+        // Check if exists using normalized integer/null parameters to avoid duplicate annual rows
+        const existing = await PeriodosDAO.getByParams(tipo, anioInt, numeroInt);
         if (existing) return existing.id_periodo;
 
         // Calculate dates
         let fecha_inicio, fecha_fin;
-        const anioInt = parseInt(anio);
-        const numeroInt = numero ? parseInt(numero) : null;
 
         if (tipo === 'anual') {
             fecha_inicio = `${anioInt}-01-01`;

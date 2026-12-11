@@ -1,20 +1,14 @@
-import DashboardCharts from '@/components/DashboardCharts';
-import indicadoresService from '@/services/indicadoresService';
 import dashboardService from '@/services/dashboardService';
 import React, { useState, useEffect } from 'react';
-import { Button, Card, Carousel, Col, Container, Nav, Navbar, ProgressBar, Row, Spinner } from 'react-bootstrap';
-import { FaBuilding, FaChartBar, FaCity, FaFacebook, FaInstagram, FaMapMarkedAlt, FaTwitter, FaUsers, FaYoutube } from 'react-icons/fa';
+import { Card, Carousel, Col, Container, Row, Spinner } from 'react-bootstrap';
+import { FaBuilding, FaChartBar, FaCity, FaMapMarkedAlt } from 'react-icons/fa';
 import { Database, Target, Unlock, Leaf } from 'lucide-react';
-import { Link, useNavigate } from 'react-router-dom';
-import NorteSantanderMap from '@/components/NorteSantanderMap';
+import { useNavigate } from 'react-router-dom';
 import PublicNavbar from '@/components/layout/PublicNavbar';
 import PublicFooter from '@/components/layout/PublicFooter';
 
 const LandingPage = () => {
     const navigate = useNavigate();
-    const [dashboardData, setDashboardData] = useState(null);
-    const [loadingDashboard, setLoadingDashboard] = useState(false);
-    const [activeIndicador, setActiveIndicador] = useState(null);
     const [publicMetrics, setPublicMetrics] = useState(null);
 
     useEffect(() => {
@@ -28,38 +22,6 @@ const LandingPage = () => {
         };
         fetchMetrics();
     }, []);
-
-    const handleFilterApplied = async ({ municipioId, indicador, id_periodo, id_variable }) => {
-        setActiveIndicador(indicador);
-        if (indicador) {
-            setLoadingDashboard(true);
-            try {
-                // If specific period filtering is added later, pass it here
-                // For now, fetching total aggregated data or default
-                const params = { active: 1 };
-                if (municipioId && municipioId !== "todos") {
-                    params.id_municipio = municipioId;
-                }
-                if (id_periodo) {
-                    params.id_periodo = id_periodo;
-                }
-                if (id_variable) {
-                    params.id_variable = id_variable;
-                }
-
-                const data = await indicadoresService.getDashboardData(indicador.id_indicador, params);
-                setDashboardData(data);
-            } catch (error) {
-                console.error("Error loading dashboard data:", error);
-                setDashboardData(null);
-            } finally {
-                setLoadingDashboard(false);
-            }
-        } else {
-            setDashboardData(null);
-            setActiveIndicador(null);
-        }
-    };
 
     return (
         <div className="d-flex flex-column min-vh-100">
@@ -163,34 +125,6 @@ const LandingPage = () => {
                         </Col>
                     ))}
                 </Row>
-            </Container>
-
-            {/* Map Section */}
-            <NorteSantanderMap
-                mapData={dashboardData?.mapData}
-                onFilterApplied={handleFilterApplied}
-            />
-
-            {/* Dashboard Charts Section */}
-            <Container className="mb-5">
-                {loadingDashboard ? (
-                    <div className="text-center p-5">
-                        <Spinner animation="border" variant="primary" role="status">
-                            <span className="visually-hidden">Cargando...</span>
-                        </Spinner>
-                        <p className="mt-2 text-muted">Cargando datos del indicador...</p>
-                    </div>
-                ) : (
-                    activeIndicador && (
-                        dashboardData ? (
-                            <DashboardCharts charts={dashboardData.charts} />
-                        ) : (
-                            <div className="text-center text-muted p-4 bg-light rounded">
-                                <p>No hay datos disponibles para la visualización de este indicador.</p>
-                            </div>
-                        )
-                    )
-                )}
             </Container>
 
             {/* Cards Section */}

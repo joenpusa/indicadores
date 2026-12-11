@@ -33,11 +33,30 @@ const NorteSantanderMap = ({ mapData = null, title = "Mapa de Norte de Santander
     const [selectedMunicipio, setSelectedMunicipio] = useState(null); // Active Map State
     const [selectedIndicador, setSelectedIndicador] = useState(null); // Active Map State
 
+    // Normalize mapData whether array of { codigo_municipio, total } or plain object
+    const normalizedMapData = React.useMemo(() => {
+        if (!mapData) return null;
+        if (Array.isArray(mapData)) {
+            const obj = {};
+            for (const item of mapData) {
+                const cod = String(item.codigo_municipio || '');
+                const num = Number(item.total) || 0;
+                if (cod) {
+                    obj[cod] = num;
+                    if (cod === '54254') obj['54245'] = num;
+                }
+            }
+            return obj;
+        }
+        return mapData;
+    }, [mapData]);
+
     // Calculate max value for heatmap scale
     const maxValue = React.useMemo(() => {
-        if (!mapData) return 0;
-        return Math.max(...Object.values(mapData));
-    }, [mapData]);
+        if (!normalizedMapData) return 0;
+        const vals = Object.values(normalizedMapData).map(Number).filter(v => !isNaN(v));
+        return vals.length > 0 ? Math.max(...vals) : 0;
+    }, [normalizedMapData]);
 
     const getHeatmapColor = (value) => {
         if (!value) return '#FFEDA0'; // Base color (no data)
@@ -160,9 +179,9 @@ const NorteSantanderMap = ({ mapData = null, title = "Mapa de Norte de Santander
 
         let fillColor = '#4056A1'; // Default blueish (no data/mapData null)
 
-        if (mapData && !isSelected && !isHovered) {
-            // mapData keys assumed to be codigo_municipio (id)
-            const val = mapData[String(feature.properties.id)];
+        if (normalizedMapData && !isSelected && !isHovered) {
+            // normalizedMapData keys are codigo_municipio (id)
+            const val = normalizedMapData[String(feature.properties.id)];
             fillColor = getHeatmapColor(val);
         }
 
@@ -403,17 +422,14 @@ const NorteSantanderMap = ({ mapData = null, title = "Mapa de Norte de Santander
                 <Col md={12}>
                     <Card className="shadow-sm border-0 overflow-hidden" style={{ height: '700px' }}>
                         <MapContainer
-                            crs={CRS.Simple}
                             bounds={mapBounds}
                             zoom={8}
-                            center={[0, 0]}
                             style={{ height: '100%', width: '100%', background: 'white' }}
                             scrollWheelZoom={false}
-                            zoomControl={false}
+                            zoomControl={true}
                             doubleClickZoom={false}
                             dragging={true}
                             attributionControl={false}
-                            minZoom={-10}
                         >
                             {geoJsonData && (
                                 <GeoJSON

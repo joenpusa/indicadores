@@ -67,13 +67,25 @@ const downloadTemplate = async (id) => {
     const response = await api.get(`/indicadores/${id}/plantilla`, {
         responseType: 'blob'
     });
+    let filename = 'plantilla_carga.xlsx';
+    const disposition = response.headers?.['content-disposition'];
+    if (disposition) {
+        const utf8Match = disposition.match(/filename\*=UTF-8''([^;\n]+)/i);
+        const asciiMatch = disposition.match(/filename="?([^";\n]+)"?/i);
+        if (utf8Match && utf8Match[1]) {
+            try { filename = decodeURIComponent(utf8Match[1]); } catch (_) { filename = utf8Match[1]; }
+        } else if (asciiMatch && asciiMatch[1]) {
+            filename = asciiMatch[1];
+        }
+    }
     const url = window.URL.createObjectURL(new Blob([response.data]));
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', 'plantilla_carga.xlsx'); // Filename might be overridden by header
+    link.setAttribute('download', filename);
     document.body.appendChild(link);
     link.click();
     link.remove();
+    setTimeout(() => window.URL.revokeObjectURL(url), 1000);
 };
 
 const uploadData = async (id, data, isFile = false) => {

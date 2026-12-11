@@ -211,13 +211,26 @@ class IndicadoresDAO {
         const periodosFilter = parseListParam(id_periodo);
         const variablesFilter = agruparVariables ? [] : parseListParam(id_variable);
 
-        // 4. Heatmap Map Data
-        let mapSql = `
+        // Expresión SQL tolerante a símbolos ($, %, coma decimal, espacios) en valores guardados previamente
+        const numericSqlExpr = "CAST(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(v.valor), '$', ''), '%', ''), ' ', ''), ',', '.') AS DECIMAL(18,4))";
+
+        // 4. Heatmap Map Data (si es microdatos sin variables numéricas, cuenta registros por municipio)
+        const useCountForMap = numVars.length === 0;
+        let mapSql = useCountForMap ? `
             SELECT 
                 m.id_municipio, 
                 m.codigo_municipio,
                 m.nombre as nombre_municipio, 
-                COALESCE(SUM(CAST(v.valor AS DECIMAL(15,4))), 0) as total
+                COUNT(DISTINCT r.id_registro) as total
+            FROM indicador_registros r
+            JOIN municipios m ON r.id_municipio = m.id_municipio
+            WHERE r.id_indicador = ?
+        ` : `
+            SELECT 
+                m.id_municipio, 
+                m.codigo_municipio,
+                m.nombre as nombre_municipio, 
+                COALESCE(SUM(${numericSqlExpr}), 0) as total
             FROM indicador_registros r
             JOIN municipios m ON r.id_municipio = m.id_municipio
             JOIN indicador_valores v ON r.id_registro = v.id_registro
@@ -232,10 +245,11 @@ class IndicadoresDAO {
             mapParams.push(...periodosFilter);
         }
         if (municipiosFilter.length > 0) {
-            mapSql += ` AND (m.codigo_municipio IN (${municipiosFilter.map(() => '?').join(',')}) OR m.id_municipio IN (${municipiosFilter.map(() => '?').join(',')}))`;
-            mapParams.push(...municipiosFilter, ...municipiosFilter);
+            const expandedMunFilter = [...new Set(municipiosFilter.flatMap(c => (c === '54245' || c === '54254') ? ['54245', '54254'] : [c]))];
+            mapSql += ` AND (m.codigo_municipio IN (${expandedMunFilter.map(() => '?').join(',')}) OR m.id_municipio IN (${expandedMunFilter.map(() => '?').join(',')}))`;
+            mapParams.push(...expandedMunFilter, ...expandedMunFilter);
         }
-        if (variablesFilter.length > 0) {
+        if (!useCountForMap && variablesFilter.length > 0) {
             mapSql += ` AND v.id_variable IN (${variablesFilter.map(() => '?').join(',')})`;
             mapParams.push(...variablesFilter);
         }
@@ -364,7 +378,7 @@ class IndicadoresDAO {
                     var.nombre as variable_nombre,
                     var.unidad as variable_unidad,
                     var.orden,
-                    SUM(CAST(v.valor AS DECIMAL(15,4))) as valor_total
+                    SUM(${numericSqlExpr}) as valor_total
                 `;
                 groupByFields = 'v.id_variable, var.nombre, var.unidad, var.orden';
                 orderByFields = 'var.orden ASC';
@@ -375,7 +389,7 @@ class IndicadoresDAO {
                     var.nombre as variable_nombre,
                     var.unidad as variable_unidad,
                     var.orden,
-                    SUM(CAST(v.valor AS DECIMAL(15,4))) as valor_total
+                    SUM(${numericSqlExpr}) as valor_total
                 `;
                 groupByFields = 'p.anio, v.id_variable, var.nombre, var.unidad, var.orden';
                 orderByFields = 'p.anio ASC, var.orden ASC';
@@ -390,7 +404,7 @@ class IndicadoresDAO {
                     var.nombre as variable_nombre,
                     var.unidad as variable_unidad,
                     var.orden,
-                    SUM(CAST(v.valor AS DECIMAL(15,4))) as valor_total
+                    SUM(${numericSqlExpr}) as valor_total
                 `;
                 groupByFields = 'p.id_periodo, p.anio, p.numero, p.tipo, v.id_variable, var.nombre, var.unidad, var.orden';
                 orderByFields = 'p.anio ASC, p.numero ASC, var.orden ASC';
@@ -408,7 +422,7 @@ class IndicadoresDAO {
                     var.nombre as variable_nombre,
                     var.unidad as variable_unidad,
                     var.orden,
-                    SUM(CAST(v.valor AS DECIMAL(15,4))) as valor_total
+                    SUM(${numericSqlExpr}) as valor_total
                 `;
                 groupByFields = 'm.id_municipio, m.nombre, m.codigo_municipio, v.id_variable, var.nombre, var.unidad, var.orden';
                 orderByFields = 'm.nombre ASC, var.orden ASC';
@@ -422,7 +436,7 @@ class IndicadoresDAO {
                     var.nombre as variable_nombre,
                     var.unidad as variable_unidad,
                     var.orden,
-                    SUM(CAST(v.valor AS DECIMAL(15,4))) as valor_total
+                    SUM(${numericSqlExpr}) as valor_total
                 `;
                 groupByFields = 'm.id_municipio, m.nombre, m.codigo_municipio, p.anio, v.id_variable, var.nombre, var.unidad, var.orden';
                 orderByFields = 'm.nombre ASC, p.anio ASC, var.orden ASC';
@@ -439,7 +453,7 @@ class IndicadoresDAO {
                     var.nombre as variable_nombre,
                     var.unidad as variable_unidad,
                     var.orden,
-                    SUM(CAST(v.valor AS DECIMAL(15,4))) as valor_total
+                    SUM(${numericSqlExpr}) as valor_total
                 `;
                 groupByFields = 'm.id_municipio, m.nombre, m.codigo_municipio, p.id_periodo, p.anio, p.numero, p.tipo, v.id_variable, var.nombre, var.unidad, var.orden';
                 orderByFields = 'm.nombre ASC, p.anio ASC, p.numero ASC, var.orden ASC';
@@ -470,8 +484,9 @@ class IndicadoresDAO {
         }
 
         if (municipiosFilter.length > 0) {
-            mainSql += ` AND (m.codigo_municipio IN (${municipiosFilter.map(() => '?').join(',')}) OR m.id_municipio IN (${municipiosFilter.map(() => '?').join(',')}))`;
-            mainParams.push(...municipiosFilter, ...municipiosFilter);
+            const expandedMunFilter = [...new Set(municipiosFilter.flatMap(c => (c === '54245' || c === '54254') ? ['54245', '54254'] : [c]))];
+            mainSql += ` AND (m.codigo_municipio IN (${expandedMunFilter.map(() => '?').join(',')}) OR m.id_municipio IN (${expandedMunFilter.map(() => '?').join(',')}))`;
+            mainParams.push(...expandedMunFilter, ...expandedMunFilter);
         }
 
         if (dimension_valor && dimension_valor !== 'all') {

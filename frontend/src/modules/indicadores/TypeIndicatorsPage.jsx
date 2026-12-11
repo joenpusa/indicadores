@@ -12,6 +12,8 @@ import {
 import PublicNavbar from '@/components/layout/PublicNavbar';
 import PublicFooter from '@/components/layout/PublicFooter';
 import DashboardCharts from '@/components/DashboardCharts';
+import IndicadorHeatmapMap from '@/components/IndicadorHeatmapMap';
+import DisponibilidadReciaMap from '@/components/DisponibilidadReciaMap';
 import indicadoresService from '@/services/indicadoresService';
 import municipiosService from '@/services/municipiosService';
 
@@ -403,8 +405,8 @@ const TypeIndicatorsPage = () => {
                 </div>
 
                 <Row className="g-4">
-                    {/* COLUMNA IZQUIERDA: SIDEBAR / MENÚ DE INDICADORES */}
-                    <Col xs={12} md={3} lg={3}>
+                    {/* COLUMNA IZQUIERDA: SIDEBAR / MENÚ DE INDICADORES + MAPA DE CALOR */}
+                    <Col xs={12} md={4} lg={3}>
                         <Card className="shadow-sm border-0 rounded-4 overflow-hidden mb-4">
                             <Card.Header className="bg-white py-3 px-4 fw-bold border-bottom d-flex justify-content-between align-items-center">
                                 <span className="text-dark d-flex align-items-center gap-2">
@@ -415,7 +417,7 @@ const TypeIndicatorsPage = () => {
                                 </Badge>
                             </Card.Header>
                             
-                            <ListGroup variant="flush" className="overflow-auto" style={{ maxHeight: '75vh' }}>
+                            <ListGroup variant="flush" className="overflow-auto" style={{ maxHeight: '42vh' }}>
                                 {loadingIndicadores ? (
                                     <div className="text-center py-5">
                                         <Spinner animation="border" variant="primary" size="sm" />
@@ -467,10 +469,19 @@ const TypeIndicatorsPage = () => {
                                 )}
                             </ListGroup>
                         </Card>
+
+                        {/* MAPA DE CALOR MUNICIPAL CON BASE EN LOS FILTROS APLICADOS DEL INDICADOR */}
+                        <IndicadorHeatmapMap
+                            mapData={dashboardData?.mapData || []}
+                            selectedIndicador={selectedIndicador}
+                            appliedFilters={appliedFilters}
+                            variablesList={variablesList}
+                            loading={loadingData}
+                        />
                     </Col>
 
                     {/* COLUMNA DERECHA: NAVBAR DE FILTROS + GRÁFICOS */}
-                    <Col xs={12} md={9} lg={9}>
+                    <Col xs={12} md={8} lg={9}>
                         {!selectedIndicador ? (
                             <Card className="shadow-sm border-0 rounded-4 p-5 text-center bg-white">
                                 <Card.Body className="py-5">
@@ -993,6 +1004,11 @@ const TypeIndicatorsPage = () => {
                         )}
                     </Col>
                 </Row>
+
+                {/* AL FINAL DEL DASHBOARD PÚBLICO DE DISPONIBILIDAD: MAPA MULTICAPA RECIA - UPRA */}
+                {decodedTipo.trim().toLowerCase() === 'disponibilidad' && (
+                    <DisponibilidadReciaMap />
+                )}
             </Container>
 
             <PublicFooter />

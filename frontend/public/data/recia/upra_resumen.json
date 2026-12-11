@@ -1,0 +1,72 @@
+{
+  "fuente": "UPRA - Unidad de Planificación Rural Agropecuaria (Radicado 2026-1-003067 / Requerimiento R214877)",
+  "departamento": "Norte de Santander",
+  "sistema_referencia_origen": "MAGNA-SIRGAS 2018 Origen Nacional (convertido a WGS84 / EPSG:4326 para visualización web)",
+  "frontera_agricola": {
+    "total_ha": 840812.28,
+    "categorias": [
+      {
+        "tipo": "Frontera agrícola No condicionada",
+        "area_ha": 599419.25,
+        "porcentaje": 71.29,
+        "color": "#15803d"
+      },
+      {
+        "tipo": "Frontera agrícola condicionada",
+        "area_ha": 241393.03,
+        "porcentaje": 28.71,
+        "color": "#a3e635"
+      }
+    ],
+    "wms_url": "https://sig.upra.gov.co/server/services/ordenamiento_productivo/frontera_agricola/MapServer/WMSServer",
+    "mapserver_url": "https://sig.upra.gov.co/server/rest/services/ordenamiento_productivo/frontera_agricola/MapServer"
+  },
+  "restricciones_agropecuarias": [
+    {
+      "tipo": "Restricciones legales",
+      "area_ha": 576671.59,
+      "color": "#d97706"
+    },
+    {
+      "tipo": "Restricciones Acuerdo Cero Deforestación",
+      "area_ha": 572304.33,
+      "color": "#f59e0b"
+    },
+    {
+      "tipo": "Restricciones técnicas (Áreas no agropecuarias)",
+      "area_ha": 198291.26,
+      "color": "#fde68a"
+    }
+  ],
+  "alternativas_productivas_priorizadas": [
+    "Aguacate",
+    "Apicultura",
+    "Arroz",
+    "Avicultura Carne y Huevo",
+    "Bovinos doble propósito (carne y leche)",
+    "Cacao",
+    "Café",
+    "Caña panelera",
+    "Cebolla de bulbo",
+    "Cebolla de rama",
+    "Ciruela",
+    "Cítricos (Mandarina, Naranja, Lima Tahití)",
+    "Durazno",
+    "Fresa",
+    "Fríjol",
+    "Lulo",
+    "Maíz tradicional",
+    "Mora",
+    "Ovinos y Caprinos",
+    "Palma de aceite",
+    "Papa",
+    "Piña",
+    "Piscicultura (Trucha, Tilapia y Cachama)",
+    "Plátano",
+    "Porcicultura",
+    "Tomate",
+    "Tomate de árbol",
+    "Uchuva",
+    "Yuca"
+  ]
+}
