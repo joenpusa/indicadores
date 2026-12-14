@@ -1,22 +1,55 @@
-import React, { useState, useMemo } from 'react';
-import { Card, Row, Col, Button, Form, FloatingLabel, Table, Badge, ButtonGroup, Nav } from 'react-bootstrap';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Card, Row, Col, Button, Form, FloatingLabel, Table, Badge, ButtonGroup } from 'react-bootstrap';
 import { 
     BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, 
     Tooltip, Legend, ResponsiveContainer, Cell 
 } from 'recharts';
-import { FaDownload, FaFilter, FaTable, FaChartBar, FaChartLine, FaLayerGroup, FaFileExcel, FaInfoCircle } from 'react-icons/fa';
+import { FaDownload, FaFilter, FaTable, FaChartBar, FaChartLine, FaLayerGroup, FaFileExcel, FaInfoCircle, FaEye, FaEyeSlash, FaChevronDown, FaChevronUp } from 'react-icons/fa';
 
-// Paleta de colores armónica inspirada en Excel y diseño ejecutivo
+// Paleta amplia y diferenciada para soportar gráficos con muchas series simultáneas
 const PALETTE = [
-    '#2563eb', // Azul fuerte (Área sembrada)
-    '#ea580c', // Naranja cálido (Área cosechada)
-    '#64748b', // Gris azulado pizarra (Producción)
-    '#10b981', // Verde esmeralda
+    '#2563eb', // Azul
+    '#ea580c', // Naranja
+    '#10b981', // Esmeralda
     '#8b5cf6', // Violeta
     '#06b6d4', // Cian
     '#ec4899', // Rosa
-    '#eab308'  // Amarillo ámbar
+    '#d97706', // Ámbar oscuro
+    '#475569', // Pizarra
+    '#16a34a', // Verde
+    '#dc2626', // Rojo
+    '#0284c7', // Azul cielo
+    '#7c3aed', // Púrpura
+    '#0d9488', // Teal
+    '#db2777', // Magenta
+    '#65a30d', // Lima
+    '#4f46e5', // Índigo
+    '#c2410c', // Terracota
+    '#0369a1', // Azul marino
+    '#b45309', // Bronce
+    '#9333ea', // Orquídea
+    '#059669', // Jade
+    '#e11d48', // Carmesí
+    '#334155', // Carbón
+    '#0891b2'  // Turquesa
 ];
+
+// Formatea "Nombre (Unidad)" evitando duplicar "(%) (%)" si el nombre ya incluye la unidad
+const formatVariableLabel = (nombre, unidad) => {
+    const cleanName = String(nombre || '').trim();
+    const cleanUnit = String(unidad || '').trim();
+    if (!cleanUnit) return cleanName;
+    const lowerName = cleanName.toLowerCase();
+    const lowerUnit = cleanUnit.toLowerCase();
+    if (
+        lowerName.includes(`(${lowerUnit})`) ||
+        lowerName.endsWith(` ${lowerUnit}`) ||
+        lowerName === lowerUnit
+    ) {
+        return cleanName;
+    }
+    return `${cleanName} (${cleanUnit})`;
+};
 
 // Formateador de números (estilo Colombia / español con separador de miles '.' y decimal ',')
 const formatNumber = (val) => {
@@ -26,6 +59,51 @@ const formatNumber = (val) => {
         minimumFractionDigits: 0,
         maximumFractionDigits: 2
     }).format(num);
+};
+
+// Tooltip compacto que se organiza en 2 columnas cuando hay muchas series
+const CustomChartTooltip = ({ active, payload, label }) => {
+    if (!active || !payload || payload.length === 0) return null;
+
+    const useTwoCols = payload.length > 8;
+    return (
+        <div
+            className="bg-white border shadow-lg rounded-3 p-2"
+            style={{
+                maxWidth: useTwoCols ? '540px' : '320px',
+                maxHeight: '320px',
+                overflowY: 'auto',
+                fontSize: '0.78rem',
+                zIndex: 1050
+            }}
+        >
+            <div className="fw-bold text-dark border-bottom pb-1 mb-2 px-1">
+                {label}
+            </div>
+            <div
+                style={{
+                    display: 'grid',
+                    gridTemplateColumns: useTwoCols ? 'repeat(2, minmax(180px, 1fr))' : '1fr',
+                    gap: '4px 12px'
+                }}
+            >
+                {payload.map((entry, idx) => (
+                    <div key={`${entry.name}-${idx}`} className="d-flex align-items-center justify-content-between gap-2 px-1">
+                        <span className="d-flex align-items-center gap-1 text-truncate" style={{ maxWidth: '190px' }} title={entry.name}>
+                            <span
+                                className="rounded-circle d-inline-block flex-shrink-0"
+                                style={{ width: '8px', height: '8px', backgroundColor: entry.color || '#2563eb' }}
+                            />
+                            <span className="text-secondary text-truncate">{entry.name}</span>
+                        </span>
+                        <strong className="text-dark font-monospace flex-shrink-0">
+                            {formatNumber(entry.value)}
+                        </strong>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
 };
 
 const DashboardCharts = ({ dashboardData, charts: legacyChartsProp }) => {
@@ -69,6 +147,7 @@ const ExcelDashboardView = ({ dashboardData }) => {
     
     // Estado para visibilidad de series (ocultar/mostrar variables)
     const [hiddenSeries, setHiddenSeries] = useState(new Set());
+    const [expandLegend, setExpandLegend] = useState(false);
 
     // Estado para municipio activo si no está agrupado por municipios
     const [selectedMunIdx, setSelectedMunIdx] = useState(0);
@@ -80,7 +159,8 @@ const ExcelDashboardView = ({ dashboardData }) => {
                 key: v.nombre,
                 name: v.nombre,
                 unidad: v.unidad || '',
-                label: `Suma de ${v.nombre}${v.unidad ? ` (${v.unidad})` : ''}`
+                label: formatVariableLabel(v.nombre, v.unidad),
+                tableLabel: `Suma de ${formatVariableLabel(v.nombre, v.unidad)}`
             }));
         }
         // Extraer de las filas de la tabla si no están en variables
@@ -88,9 +168,17 @@ const ExcelDashboardView = ({ dashboardData }) => {
             key: r.nombre,
             name: r.nombre,
             unidad: r.unidad || '',
-            label: r.displayName || r.nombre
+            label: formatVariableLabel(r.nombre, r.unidad),
+            tableLabel: r.displayName || `Suma de ${formatVariableLabel(r.nombre, r.unidad)}`
         }));
     }, [variables, table]);
+
+    // Resetear series ocultas e índice de municipio al cambiar los datos del indicador
+    useEffect(() => {
+        setHiddenSeries(new Set());
+        setSelectedMunIdx(0);
+        setExpandLegend(false);
+    }, [variables, municipiosBreakdown?.length]);
 
     // Data activa para el gráfico y la tabla (considerando desagregación por municipio si aplica)
     const currentData = useMemo(() => {
@@ -119,6 +207,16 @@ const ExcelDashboardView = ({ dashboardData }) => {
         });
     };
 
+    const showAllSeries = () => setHiddenSeries(new Set());
+    const hideAllSeries = () => setHiddenSeries(new Set(activeVariables.map(v => v.key)));
+    const keepOnlyFirstSeries = () => {
+        if (activeVariables.length <= 1) return;
+        setHiddenSeries(new Set(activeVariables.slice(1).map(v => v.key)));
+    };
+
+    const visibleCount = activeVariables.filter(v => !hiddenSeries.has(v.key)).length;
+    const hasManySeries = activeVariables.length > 6;
+    const hasManyPeriods = currentData.series.length > 10;
     // Exportar tabla a archivo CSV compatible con Excel
     const handleDownloadCSV = () => {
         const columns = currentData.table.columns || [];
@@ -227,34 +325,100 @@ const ExcelDashboardView = ({ dashboardData }) => {
                 </div>
             </div>
 
-            {/* CHIPS DE SERIES / VARIABLES ACTIVAS */}
-            <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
-                <span className="small text-muted me-1">Series:</span>
-                {activeVariables.map((v, idx) => {
-                    const color = PALETTE[idx % PALETTE.length];
-                    const isHidden = hiddenSeries.has(v.key);
-                    return (
-                        <Badge
-                            key={v.key}
-                            bg={isHidden ? 'light' : 'white'}
-                            text={isHidden ? 'muted' : 'dark'}
-                            className={`border px-3 py-2 cursor-pointer shadow-sm d-flex align-items-center gap-2 ${isHidden ? 'opacity-50 text-decoration-line-through' : ''}`}
-                            style={{ 
-                                cursor: 'pointer',
-                                borderColor: isHidden ? '#dee2e6' : color,
-                                borderLeftWidth: '4px'
-                            }}
-                            onClick={() => toggleSeries(v.key)}
-                            title={`Clic para ${isHidden ? 'mostrar' : 'ocultar'} ${v.label}`}
-                        >
-                            <span 
-                                className="rounded-circle d-inline-block" 
-                                style={{ width: '10px', height: '10px', backgroundColor: isHidden ? '#ccc' : color }} 
-                            />
-                            <span>{v.label}</span>
-                        </Badge>
-                    );
-                })}
+            {/* LEYENDA INTERACTIVA DE SERIES / VARIABLES (FUERA DEL LIENZO DEL GRÁFICO PARA EVITAR SUPERPOSICIÓN) */}
+            <div className="mb-3 p-2 p-md-3 bg-light rounded-3 border">
+                <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                    <span className="small fw-semibold text-secondary">
+                        Series ({visibleCount} de {activeVariables.length} visibles — clic para ocultar/mostrar):
+                    </span>
+                    <div className="d-flex flex-wrap align-items-center gap-2">
+                        {activeVariables.length > 1 && (
+                            <>
+                                <Button
+                                    variant="link"
+                                    size="sm"
+                                    className="p-0 small text-decoration-none"
+                                    onClick={showAllSeries}
+                                    disabled={hiddenSeries.size === 0}
+                                >
+                                    <FaEye size={11} className="me-1" /> Mostrar todas
+                                </Button>
+                                {activeVariables.length > 4 && (
+                                    <>
+                                        <span className="text-muted">|</span>
+                                        <Button
+                                            variant="link"
+                                            size="sm"
+                                            className="p-0 small text-decoration-none text-secondary"
+                                            onClick={keepOnlyFirstSeries}
+                                        >
+                                            Solo 1ª
+                                        </Button>
+                                    </>
+                                )}
+                                <span className="text-muted">|</span>
+                                <Button
+                                    variant="link"
+                                    size="sm"
+                                    className="p-0 small text-decoration-none text-danger"
+                                    onClick={hideAllSeries}
+                                    disabled={visibleCount === 0}
+                                >
+                                    <FaEyeSlash size={11} className="me-1" /> Ocultar todas
+                                </Button>
+                            </>
+                        )}
+                        {hasManySeries && (
+                            <Button
+                                variant="outline-secondary"
+                                size="sm"
+                                className="py-0 px-2 bg-white"
+                                style={{ fontSize: '0.74rem' }}
+                                onClick={() => setExpandLegend(prev => !prev)}
+                            >
+                                {expandLegend ? (
+                                    <><FaChevronUp size={10} className="me-1" /> Contraer</>
+                                ) : (
+                                    <><FaChevronDown size={10} className="me-1" /> Ver todas ({activeVariables.length})</>
+                                )}
+                            </Button>
+                        )}
+                    </div>
+                </div>
+
+                <div
+                    className="d-flex flex-wrap gap-2"
+                    style={hasManySeries && !expandLegend ? { maxHeight: '112px', overflowY: 'auto', paddingRight: '4px' } : undefined}
+                >
+                    {activeVariables.map((v, idx) => {
+                        const color = PALETTE[idx % PALETTE.length];
+                        const isHidden = hiddenSeries.has(v.key);
+                        return (
+                            <Badge
+                                key={v.key}
+                                bg={isHidden ? 'light' : 'white'}
+                                text={isHidden ? 'muted' : 'dark'}
+                                className={`border px-2 py-1 shadow-sm d-inline-flex align-items-center gap-2 ${isHidden ? 'opacity-50 text-decoration-line-through' : ''}`}
+                                style={{
+                                    cursor: 'pointer',
+                                    borderColor: isHidden ? '#dee2e6' : color,
+                                    borderLeftWidth: '4px',
+                                    maxWidth: '280px',
+                                    fontSize: '0.78rem',
+                                    fontWeight: isHidden ? 400 : 500
+                                }}
+                                onClick={() => toggleSeries(v.key)}
+                                title={`Clic para ${isHidden ? 'mostrar' : 'ocultar'}: ${v.label}`}
+                            >
+                                <span
+                                    className="rounded-circle d-inline-block flex-shrink-0"
+                                    style={{ width: '9px', height: '9px', backgroundColor: isHidden ? '#ccc' : color }}
+                                />
+                                <span className="text-truncate">{v.label}</span>
+                            </Badge>
+                        );
+                    })}
+                </div>
             </div>
 
             {/* CONTENEDOR DEL GRÁFICO */}
@@ -265,25 +429,33 @@ const ExcelDashboardView = ({ dashboardData }) => {
                             <FaInfoCircle className="fs-2 mb-2 text-secondary opacity-50" />
                             <p className="mb-0">No se encontraron datos registrados para los filtros seleccionados.</p>
                         </div>
+                    ) : visibleCount === 0 ? (
+                        <div className="text-center text-muted h-100 d-flex flex-column align-items-center justify-content-center">
+                            <FaEyeSlash className="fs-2 mb-2 text-secondary opacity-50" />
+                            <p className="mb-2">Todas las series están ocultas.</p>
+                            <Button variant="outline-primary" size="sm" onClick={showAllSeries}>
+                                Mostrar todas las series
+                            </Button>
+                        </div>
                     ) : (
                         <ResponsiveContainer width="100%" height="100%">
                             {chartMode === 'lines' ? (
-                                <LineChart data={currentData.series} margin={{ top: 20, right: 30, left: 20, bottom: 25 }}>
+                                <LineChart data={currentData.series} margin={{ top: 16, right: 24, left: 16, bottom: hasManyPeriods ? 35 : 16 }}>
                                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                                     <XAxis 
                                         dataKey="name" 
                                         tick={{ fill: '#4a5568', fontSize: 12, fontWeight: 500 }}
                                         tickLine={{ stroke: '#cbd5e1' }}
+                                        angle={hasManyPeriods ? -35 : 0}
+                                        textAnchor={hasManyPeriods ? 'end' : 'middle'}
+                                        height={hasManyPeriods ? 60 : 30}
+                                        interval={currentData.series.length > 18 ? 'preserveStartEnd' : 0}
                                     />
                                     <YAxis 
                                         tick={{ fill: '#4a5568', fontSize: 12 }}
                                         tickFormatter={val => val >= 1000 ? `${(val/1000).toFixed(0)}k` : val}
                                     />
-                                    <Tooltip 
-                                        formatter={(val, name) => [formatNumber(val), name]}
-                                        contentStyle={{ borderRadius: '10px', border: 'none', boxShadow: '0 8px 20px rgba(0,0,0,0.12)' }}
-                                    />
-                                    <Legend verticalAlign="top" height={36} />
+                                    <Tooltip content={<CustomChartTooltip />} />
                                     {activeVariables.map((v, idx) => {
                                         if (hiddenSeries.has(v.key)) return null;
                                         const color = PALETTE[idx % PALETTE.length];
@@ -295,30 +467,30 @@ const ExcelDashboardView = ({ dashboardData }) => {
                                                 dataKey={(entry) => entry[v.key]}
                                                 name={v.label}
                                                 stroke={color}
-                                                strokeWidth={3}
-                                                dot={{ r: 5, fill: color }}
-                                                activeDot={{ r: 7 }}
+                                                strokeWidth={2.5}
+                                                dot={{ r: activeVariables.length > 10 ? 3.5 : 5, fill: color }}
+                                                activeDot={{ r: 6.5 }}
                                             />
                                         );
                                     })}
                                 </LineChart>
                             ) : (
-                                <BarChart data={currentData.series} margin={{ top: 20, right: 30, left: 20, bottom: 25 }}>
+                                <BarChart data={currentData.series} margin={{ top: 16, right: 24, left: 16, bottom: hasManyPeriods ? 35 : 16 }}>
                                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                                     <XAxis 
                                         dataKey="name" 
                                         tick={{ fill: '#4a5568', fontSize: 12, fontWeight: 500 }}
                                         tickLine={{ stroke: '#cbd5e1' }}
+                                        angle={hasManyPeriods ? -35 : 0}
+                                        textAnchor={hasManyPeriods ? 'end' : 'middle'}
+                                        height={hasManyPeriods ? 60 : 30}
+                                        interval={currentData.series.length > 18 ? 'preserveStartEnd' : 0}
                                     />
                                     <YAxis 
                                         tick={{ fill: '#4a5568', fontSize: 12 }}
                                         tickFormatter={val => val >= 1000 ? `${(val/1000).toFixed(0)}k` : val}
                                     />
-                                    <Tooltip 
-                                        formatter={(val, name) => [formatNumber(val), name]}
-                                        contentStyle={{ borderRadius: '10px', border: 'none', boxShadow: '0 8px 20px rgba(0,0,0,0.12)' }}
-                                    />
-                                    <Legend verticalAlign="top" height={36} />
+                                    <Tooltip content={<CustomChartTooltip />} />
                                     {activeVariables.map((v, idx) => {
                                         if (hiddenSeries.has(v.key)) return null;
                                         const color = PALETTE[idx % PALETTE.length];
@@ -503,6 +675,7 @@ const InteractivePivotChart = ({ dashboardData }) => {
     const [groupBy, setGroupBy] = useState('none');
     const [yAxis, setYAxis] = useState('count');
     const [chartType, setChartType] = useState('stacked');
+    const [hiddenGroups, setHiddenGroups] = useState(new Set());
 
     const { chartData, groupKeys } = useMemo(() => {
         if (!flatData || flatData.length === 0) return { chartData: [], groupKeys: [] };
@@ -537,6 +710,19 @@ const InteractivePivotChart = ({ dashboardData }) => {
 
         return { chartData: result, groupKeys: Array.from(keysSet) };
     }, [flatData, xAxis, groupBy, yAxis]);
+
+    useEffect(() => {
+        setHiddenGroups(new Set());
+    }, [xAxis, groupBy, yAxis, flatData]);
+
+    const toggleGroupKey = (key) => {
+        setHiddenGroups(prev => {
+            const next = new Set(prev);
+            if (next.has(key)) next.delete(key);
+            else next.add(key);
+            return next;
+        });
+    };
 
     const downloadCSV = () => {
         if (!chartData || chartData.length === 0) return;
@@ -613,6 +799,30 @@ const InteractivePivotChart = ({ dashboardData }) => {
                         <FaDownload className="me-2" /> Descargar CSV
                     </Button>
                 </Card.Header>
+                {groupKeys.length > 1 && (
+                    <div className="px-3 pt-2 pb-1">
+                        <div className="d-flex flex-wrap gap-2 p-2 bg-light rounded-3 border" style={{ maxHeight: '110px', overflowY: 'auto' }}>
+                            {groupKeys.map((key, idx) => {
+                                const color = PALETTE[idx % PALETTE.length];
+                                const isHidden = hiddenGroups.has(key);
+                                return (
+                                    <Badge
+                                        key={key}
+                                        bg={isHidden ? 'light' : 'white'}
+                                        text={isHidden ? 'muted' : 'dark'}
+                                        className={`border px-2 py-1 shadow-sm d-inline-flex align-items-center gap-2 ${isHidden ? 'opacity-50 text-decoration-line-through' : ''}`}
+                                        style={{ cursor: 'pointer', borderColor: isHidden ? '#dee2e6' : color, borderLeftWidth: '4px', maxWidth: '240px', fontSize: '0.76rem' }}
+                                        onClick={() => toggleGroupKey(key)}
+                                        title={key}
+                                    >
+                                        <span className="rounded-circle d-inline-block flex-shrink-0" style={{ width: '8px', height: '8px', backgroundColor: isHidden ? '#ccc' : color }} />
+                                        <span className="text-truncate">{key}</span>
+                                    </Badge>
+                                );
+                            })}
+                        </div>
+                    </div>
+                )}
                 <Card.Body style={{ height: '480px' }}>
                     {chartData.length === 0 ? (
                         <div className="text-center text-muted h-100 d-flex align-items-center justify-content-center">
@@ -620,25 +830,24 @@ const InteractivePivotChart = ({ dashboardData }) => {
                         </div>
                     ) : (
                         <ResponsiveContainer width="100%" height="100%">
-                            <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 60 }}>
+                            <BarChart data={chartData} margin={{ top: 16, right: 24, left: 16, bottom: 60 }}>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                                <XAxis dataKey="name" angle={-45} textAnchor="end" interval={0} height={80} />
+                                <XAxis dataKey="name" angle={-45} textAnchor="end" interval={chartData.length > 20 ? 'preserveStartEnd' : 0} height={80} />
                                 <YAxis tickFormatter={val => val >= 1000 ? `${(val/1000).toFixed(0)}k` : val} />
-                                <Tooltip 
-                                    formatter={val => [formatNumber(val), 'Total']}
-                                    contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} 
-                                />
-                                <Legend verticalAlign="top" height={36} />
-                                {groupKeys.map((key, index) => (
-                                    <Bar 
-                                        key={key} 
-                                        dataKey={key} 
-                                        name={key} 
-                                        stackId={chartType === 'stacked' ? 'a' : undefined} 
-                                        fill={PALETTE[index % PALETTE.length]} 
-                                        radius={chartType === 'stacked' ? [0,0,0,0] : [4, 4, 0, 0]}
-                                    />
-                                ))}
+                                <Tooltip content={<CustomChartTooltip />} />
+                                {groupKeys.map((key, index) => {
+                                    if (hiddenGroups.has(key)) return null;
+                                    return (
+                                        <Bar 
+                                            key={key} 
+                                            dataKey={key} 
+                                            name={key} 
+                                            stackId={chartType === 'stacked' ? 'a' : undefined} 
+                                            fill={PALETTE[index % PALETTE.length]} 
+                                            radius={chartType === 'stacked' ? [0,0,0,0] : [4, 4, 0, 0]}
+                                        />
+                                    );
+                                })}
                             </BarChart>
                         </ResponsiveContainer>
                     )}

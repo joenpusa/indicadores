@@ -219,6 +219,18 @@ class IndicadoresDAO {
         return nextSql;
     }
 
+    static formatVariableDisplayName(nombre, unidad) {
+        const cleanName = String(nombre || '').trim();
+        const cleanUnit = String(unidad || '').trim();
+        if (!cleanUnit) return `Suma de ${cleanName}`;
+        const lowerName = cleanName.toLowerCase();
+        const lowerUnit = cleanUnit.toLowerCase();
+        if (lowerName.includes(`(${lowerUnit})`) || lowerName.endsWith(` ${lowerUnit}`) || lowerName === lowerUnit) {
+            return `Suma de ${cleanName}`;
+        }
+        return `Suma de ${cleanName} (${cleanUnit})`;
+    }
+
     static getNumericExistsClause(numVars) {
         if (!numVars || numVars.length === 0) return '';
         return ` AND EXISTS (
@@ -670,7 +682,7 @@ class IndicadoresDAO {
                         id_variable: row.id_variable,
                         nombre: row.variable_nombre,
                         unidad: row.variable_unidad || '',
-                        displayName: `Suma de ${row.variable_nombre}${row.variable_unidad ? ` (${row.variable_unidad})` : ''}`,
+                        displayName: IndicadoresDAO.formatVariableDisplayName(row.variable_nombre, row.variable_unidad),
                         values: {},
                         total: 0
                     });
@@ -708,7 +720,7 @@ class IndicadoresDAO {
                         id_variable: row.id_variable,
                         nombre: row.variable_nombre,
                         unidad: row.variable_unidad || '',
-                        displayName: `Suma de ${row.variable_nombre}${row.variable_unidad ? ` (${row.variable_unidad})` : ''}`,
+                        displayName: IndicadoresDAO.formatVariableDisplayName(row.variable_nombre, row.variable_unidad),
                         values: {},
                         total: 0
                     });
