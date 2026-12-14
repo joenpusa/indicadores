@@ -154,22 +154,174 @@ class IndicadoresDAO {
         }
     }
 
+    static parseListParam(param) {
+        if (!param) return [];
+        const rawList = Array.isArray(param)
+            ? param.map(String).map(s => s.trim()).filter(Boolean)
+            : String(param).split(',').map(s => s.trim()).filter(s => s && s !== 'all' && s !== 'todas' && s !== 'todos');
+        const nonNone = rawList.filter(item => item !== '__none__');
+        if (nonNone.length > 0) return [...new Set(nonNone)];
+        return rawList.includes('__none__') ? ['__none__'] : [];
+    }
+
+    static parseDimensionParam(dimensionValores, dimensionValor) {
+        const raw = (dimensionValores !== undefined && dimensionValores !== null && dimensionValores !== '')
+            ? dimensionValores
+            : dimensionValor;
+        if (!raw) return [];
+
+        let list = [];
+        if (Array.isArray(raw)) {
+            list = raw.map(v => String(v).trim());
+        } else {
+            const str = String(raw).trim();
+            if (str.startsWith('[')) {
+                try {
+                    const parsed = JSON.parse(str);
+                    list = Array.isArray(parsed) ? parsed.map(v => String(v).trim()) : [str];
+                } catch (_) {
+                    list = [str];
+                }
+            } else {
+                // Do not split by comma: dimension values can contain commas (e.g. "Calabacín, calabaza")
+                list = [str];
+            }
+        }
+
+        const filtered = list.filter(s => s && s !== 'all' && s !== 'todas' && s !== 'todos');
+        const nonNone = filtered.filter(item => item !== '__none__');
+        if (nonNone.length > 0) return [...new Set(nonNone)];
+        return filtered.includes('__none__') ? ['__none__'] : [];
+    }
+
+    static appendCommonWhereFilters(sql, params, { periodosFilter, municipiosFilter, dimensionValuesFilter, hasTextDims }) {
+        let nextSql = sql;
+        if (periodosFilter.length > 0) {
+            nextSql += ` AND r.id_periodo IN (${periodosFilter.map(() => '?').join(',')})`;
+            params.push(...periodosFilter);
+        }
+        if (municipiosFilter.length > 0) {
+            const expandedMunFilter = [...new Set(municipiosFilter.flatMap(c => (c === '54245' || c === '54254') ? ['54245', '54254'] : [c]))];
+            nextSql += ` AND (m.codigo_municipio IN (${expandedMunFilter.map(() => '?').join(',')}) OR m.id_municipio IN (${expandedMunFilter.map(() => '?').join(',')}))`;
+            params.push(...expandedMunFilter, ...expandedMunFilter);
+        }
+        if (dimensionValuesFilter.length > 0) {
+            const dimTypeCheck = hasTextDims ? "iv_dim.tipo = 'texto' AND iv_dim.es_dimension = 1" : "iv_dim.tipo = 'texto'";
+            nextSql += ` AND EXISTS (
+                SELECT 1 FROM indicador_valores v_dim
+                JOIN indicador_variables iv_dim ON v_dim.id_variable = iv_dim.id_variable
+                WHERE v_dim.id_registro = r.id_registro
+                  AND ${dimTypeCheck}
+                  AND v_dim.valor IN (${dimensionValuesFilter.map(() => '?').join(',')})
+            )`;
+            params.push(...dimensionValuesFilter);
+        }
+        return nextSql;
+    }
+
+    static getNumericExistsClause(numVars) {
+        if (!numVars || numVars.length === 0) return '';
+        return ` AND EXISTS (
+            SELECT 1 FROM indicador_valores v_num
+            JOIN indicador_variables iv_num ON v_num.id_variable = iv_num.id_variable
+            WHERE v_num.id_registro = r.id_registro
+              AND iv_num.tipo = 'numero'
+              AND v_num.valor IS NOT NULL
+              AND TRIM(v_num.valor) <> ''
+        )`;
+    }
+
+    static async fetchFilterMeta(idIndicador, { textDims, numVars }) {
+        const numericExistsClause = IndicadoresDAO.getNumericExistsClause(numVars);
+
+        let combinations = [];
+        if (textDims.length > 0) {
+            const [combRows] = await pool.query(`
+                SELECT DISTINCT
+                    m.codigo_municipio,
+                    r.id_periodo,
+                    v_dim.valor AS dimension_valor
+                FROM indicador_registros r
+                JOIN municipios m ON r.id_municipio = m.id_municipio
+                JOIN indicador_valores v_dim ON r.id_registro = v_dim.id_registro
+                JOIN indicador_variables iv_dim ON v_dim.id_variable = iv_dim.id_variable
+                WHERE r.id_indicador = ?
+                  AND iv_dim.tipo = 'texto'
+                  AND iv_dim.es_dimension = 1
+                  AND v_dim.valor IS NOT NULL
+                  AND TRIM(v_dim.valor) <> ''
+                  ${numericExistsClause}
+            `, [idIndicador]);
+            combinations = combRows.map(row => [
+                String(row.codigo_municipio),
+                row.id_periodo,
+                row.dimension_valor
+            ]);
+        } else {
+            const [combRows] = await pool.query(`
+                SELECT DISTINCT
+                    m.codigo_municipio,
+                    r.id_periodo
+                FROM indicador_registros r
+                JOIN municipios m ON r.id_municipio = m.id_municipio
+                WHERE r.id_indicador = ?
+                  ${numericExistsClause}
+            `, [idIndicador]);
+            combinations = combRows.map(row => [
+                String(row.codigo_municipio),
+                row.id_periodo
+            ]);
+        }
+
+        let variableCombinations = null;
+        if (numVars.length > 1) {
+            const [varCombRows] = await pool.query(`
+                SELECT DISTINCT
+                    m.codigo_municipio,
+                    r.id_periodo,
+                    v_num.id_variable
+                FROM indicador_registros r
+                JOIN municipios m ON r.id_municipio = m.id_municipio
+                JOIN indicador_valores v_num ON r.id_registro = v_num.id_registro
+                JOIN indicador_variables iv_num ON v_num.id_variable = iv_num.id_variable
+                WHERE r.id_indicador = ?
+                  AND iv_num.tipo = 'numero'
+                  AND v_num.valor IS NOT NULL
+                  AND TRIM(v_num.valor) <> ''
+            `, [idIndicador]);
+            variableCombinations = varCombRows.map(row => [
+                String(row.codigo_municipio),
+                row.id_periodo,
+                row.id_variable
+            ]);
+        }
+
+        return {
+            hasDimensions: textDims.length > 0,
+            combinations,
+            variableCombinations
+        };
+    }
+
     static async getDashboardData(idIndicador, filters = {}) {
         let { 
             id_periodo, 
             active, 
             id_municipio, 
             id_variable, 
-            dimension_valor, 
+            dimension_valor,
+            dimension_valores,
             agrupar_municipios = 'true', 
             agrupar_periodos = 'ninguno', 
-            agrupar_variables = 'true' 
+            agrupar_variables = 'true',
+            include_meta = 'true'
         } = filters;
 
         // Parse boolean and enum flags
         const agruparMunicipios = agrupar_municipios === true || agrupar_municipios === 'true' || agrupar_municipios === '1' || agrupar_municipios === 1;
         const agruparVariables = agrupar_variables === true || agrupar_variables === 'true' || agrupar_variables === '1' || agrupar_variables === 1;
         const modoPeriodo = (agrupar_periodos === 'anio' || agrupar_periodos === 'todos') ? agrupar_periodos : 'ninguno';
+        const shouldIncludeMeta = include_meta !== 'false' && include_meta !== false;
 
         // 0. Fetch indicator info
         const [indRows] = await pool.query('SELECT fuente_datos, nombre, periodicidad FROM indicadores WHERE id_indicador = ?', [idIndicador]);
@@ -181,17 +333,24 @@ class IndicadoresDAO {
         const [allVariables] = await pool.query('SELECT * FROM indicador_variables WHERE id_indicador = ? ORDER BY orden ASC', [idIndicador]);
         const numVars = allVariables.filter(v => v.tipo === 'numero');
         const textDims = allVariables.filter(v => v.tipo === 'texto' && v.es_dimension === 1);
+        const hasTextDims = textDims.length > 0;
 
         // 2. Fetch distinct dimension values for slicer/filter (if any text dimensions exist)
         let dimensionOptions = [];
-        if (textDims.length > 0) {
+        if (hasTextDims) {
             try {
+                const numericExistsClause = IndicadoresDAO.getNumericExistsClause(numVars);
                 const [dimRows] = await pool.query(`
                     SELECT DISTINCT iv.id_variable, iv.nombre as dimension_nombre, v.valor, iv.orden
                     FROM indicador_valores v
                     JOIN indicador_variables iv ON v.id_variable = iv.id_variable
                     JOIN indicador_registros r ON v.id_registro = r.id_registro
-                    WHERE r.id_indicador = ? AND iv.tipo = 'texto'
+                    WHERE r.id_indicador = ?
+                      AND iv.tipo = 'texto'
+                      AND iv.es_dimension = 1
+                      AND v.valor IS NOT NULL
+                      AND TRIM(v.valor) <> ''
+                      ${numericExistsClause}
                     ORDER BY iv.orden ASC, v.valor ASC
                 `, [idIndicador]);
                 dimensionOptions = dimRows;
@@ -200,16 +359,21 @@ class IndicadoresDAO {
             }
         }
 
-        // 3. Normalizing Filter Lists
-        const parseListParam = (param) => {
-            if (!param) return [];
-            if (Array.isArray(param)) return param.map(String).map(s => s.trim()).filter(Boolean);
-            return String(param).split(',').map(s => s.trim()).filter(s => s && s !== 'all' && s !== 'todas' && s !== 'todos');
-        };
+        // 2b. Cross-filter availability metadata (municipio <-> desagregacion <-> periodo)
+        let filterMeta = null;
+        if (shouldIncludeMeta) {
+            try {
+                filterMeta = await IndicadoresDAO.fetchFilterMeta(idIndicador, { textDims, numVars });
+            } catch (e) {
+                console.error('Error fetching filter metadata:', e);
+            }
+        }
 
-        const municipiosFilter = parseListParam(id_municipio);
-        const periodosFilter = parseListParam(id_periodo);
-        const variablesFilter = agruparVariables ? [] : parseListParam(id_variable);
+        // 3. Normalizing Filter Lists
+        const municipiosFilter = IndicadoresDAO.parseListParam(id_municipio);
+        const periodosFilter = IndicadoresDAO.parseListParam(id_periodo);
+        const variablesFilter = agruparVariables ? [] : IndicadoresDAO.parseListParam(id_variable);
+        const dimensionValuesFilter = IndicadoresDAO.parseDimensionParam(dimension_valores, dimension_valor);
 
         // Expresión SQL tolerante a símbolos ($, %, coma decimal, espacios) en valores guardados previamente
         const numericSqlExpr = "CAST(REPLACE(REPLACE(REPLACE(REPLACE(TRIM(v.valor), '$', ''), '%', ''), ' ', ''), ',', '.') AS DECIMAL(18,4))";
@@ -240,26 +404,15 @@ class IndicadoresDAO {
         `;
         const mapParams = [idIndicador];
 
-        if (periodosFilter.length > 0) {
-            mapSql += ` AND r.id_periodo IN (${periodosFilter.map(() => '?').join(',')})`;
-            mapParams.push(...periodosFilter);
-        }
-        if (municipiosFilter.length > 0) {
-            const expandedMunFilter = [...new Set(municipiosFilter.flatMap(c => (c === '54245' || c === '54254') ? ['54245', '54254'] : [c]))];
-            mapSql += ` AND (m.codigo_municipio IN (${expandedMunFilter.map(() => '?').join(',')}) OR m.id_municipio IN (${expandedMunFilter.map(() => '?').join(',')}))`;
-            mapParams.push(...expandedMunFilter, ...expandedMunFilter);
-        }
+        mapSql = IndicadoresDAO.appendCommonWhereFilters(mapSql, mapParams, {
+            periodosFilter,
+            municipiosFilter,
+            dimensionValuesFilter,
+            hasTextDims
+        });
         if (!useCountForMap && variablesFilter.length > 0) {
             mapSql += ` AND v.id_variable IN (${variablesFilter.map(() => '?').join(',')})`;
             mapParams.push(...variablesFilter);
-        }
-        if (dimension_valor && dimension_valor !== 'all') {
-            mapSql += ` AND EXISTS (
-                SELECT 1 FROM indicador_valores v_dim 
-                JOIN indicador_variables iv_dim ON v_dim.id_variable = iv_dim.id_variable 
-                WHERE v_dim.id_registro = r.id_registro AND iv_dim.tipo = 'texto' AND v_dim.valor = ?
-            )`;
-            mapParams.push(dimension_valor);
         }
 
         mapSql += ' GROUP BY m.id_municipio, m.codigo_municipio, m.nombre';
@@ -308,22 +461,12 @@ class IndicadoresDAO {
                 WHERE r.id_indicador = ?
             `;
             const rawParams = [idIndicador];
-            if (periodosFilter.length > 0) {
-                rawSql += ` AND r.id_periodo IN (${periodosFilter.map(() => '?').join(',')})`;
-                rawParams.push(...periodosFilter);
-            }
-            if (municipiosFilter.length > 0) {
-                rawSql += ` AND (m.codigo_municipio IN (${municipiosFilter.map(() => '?').join(',')}) OR m.id_municipio IN (${municipiosFilter.map(() => '?').join(',')}))`;
-                rawParams.push(...municipiosFilter, ...municipiosFilter);
-            }
-            if (dimension_valor && dimension_valor !== 'all') {
-                rawSql += ` AND EXISTS (
-                    SELECT 1 FROM indicador_valores v_dim 
-                    JOIN indicador_variables iv_dim ON v_dim.id_variable = iv_dim.id_variable 
-                    WHERE v_dim.id_registro = r.id_registro AND iv_dim.tipo = 'texto' AND v_dim.valor = ?
-                )`;
-                rawParams.push(dimension_valor);
-            }
+            rawSql = IndicadoresDAO.appendCommonWhereFilters(rawSql, rawParams, {
+                periodosFilter,
+                municipiosFilter,
+                dimensionValuesFilter,
+                hasTextDims
+            });
 
             const [rawRows] = await pool.query(rawSql, rawParams);
 
@@ -350,6 +493,7 @@ class IndicadoresDAO {
                 mapData: mapRows,
                 variables: allVariables,
                 dimensionOptions,
+                filterMeta,
                 flatData: Array.from(flatDataMap.values())
             };
         }
@@ -478,25 +622,12 @@ class IndicadoresDAO {
             mainSql += " AND var.tipo = 'numero'";
         }
 
-        if (periodosFilter.length > 0) {
-            mainSql += ` AND r.id_periodo IN (${periodosFilter.map(() => '?').join(',')})`;
-            mainParams.push(...periodosFilter);
-        }
-
-        if (municipiosFilter.length > 0) {
-            const expandedMunFilter = [...new Set(municipiosFilter.flatMap(c => (c === '54245' || c === '54254') ? ['54245', '54254'] : [c]))];
-            mainSql += ` AND (m.codigo_municipio IN (${expandedMunFilter.map(() => '?').join(',')}) OR m.id_municipio IN (${expandedMunFilter.map(() => '?').join(',')}))`;
-            mainParams.push(...expandedMunFilter, ...expandedMunFilter);
-        }
-
-        if (dimension_valor && dimension_valor !== 'all') {
-            mainSql += ` AND EXISTS (
-                SELECT 1 FROM indicador_valores v_dim 
-                JOIN indicador_variables iv_dim ON v_dim.id_variable = iv_dim.id_variable 
-                WHERE v_dim.id_registro = r.id_registro AND iv_dim.tipo = 'texto' AND v_dim.valor = ?
-            )`;
-            mainParams.push(dimension_valor);
-        }
+        mainSql = IndicadoresDAO.appendCommonWhereFilters(mainSql, mainParams, {
+            periodosFilter,
+            municipiosFilter,
+            dimensionValuesFilter,
+            hasTextDims
+        });
 
         mainSql += ` GROUP BY ${groupByFields} ORDER BY ${orderByFields}`;
 
@@ -650,6 +781,7 @@ class IndicadoresDAO {
             variables: numVars,
             dimensiones: textDims,
             dimensionOptions,
+            filterMeta,
             periodos: availablePeriodos,
             series: finalSeries,
             table: finalTable,

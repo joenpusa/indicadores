@@ -691,10 +691,12 @@ class IndicadoresController {
                 active, 
                 id_municipio, 
                 id_variable, 
-                dimension_valor, 
+                dimension_valor,
+                dimension_valores,
                 agrupar_municipios, 
                 agrupar_periodos, 
-                agrupar_variables 
+                agrupar_variables,
+                include_meta
             } = req.query; // Filters
 
             // 1. Validate Indicator
@@ -707,9 +709,11 @@ class IndicadoresController {
                 id_municipio, 
                 id_variable,
                 dimension_valor,
+                dimension_valores,
                 agrupar_municipios,
                 agrupar_periodos,
-                agrupar_variables
+                agrupar_variables,
+                include_meta
             });
 
             res.json(dashboardData);
